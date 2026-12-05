@@ -152,6 +152,12 @@ input[type=text]:focus-visible{outline:2px solid var(--accent);outline-offset:-1
 h2{font-size:12.5px;letter-spacing:.1em;color:var(--soft);font-weight:600;
   margin:0 0 11px;padding-bottom:8px;border-bottom:1px solid var(--line)}
 .empty{color:var(--soft);font-size:14px;padding:8px 0;line-height:1.7}
+.note{border:1px solid var(--line);border-radius:10px;padding:13px 15px;margin-top:13px;
+  font-size:13.5px;line-height:1.7;color:var(--soft);background:var(--card)}
+.note b{display:block;color:var(--ink);font-weight:600;margin-bottom:5px}
+.note.warn{border-color:var(--mid);background:var(--mid-bg)}
+.note.warn b{color:var(--mid)}
+.note .known{color:var(--ink);font-weight:500}
 .foot{margin-top:44px;padding-top:17px;border-top:1px solid var(--line);
   font-size:11.5px;color:var(--soft);line-height:1.75}
 </style>
@@ -177,8 +183,8 @@ h2{font-size:12.5px;letter-spacing:.1em;color:var(--soft);font-weight:600;
       <div class="mt-s"><input type="text" id="set-title" placeholder="오늘 저녁" autocomplete="off"></div>
       <div class="row mt-s">
         <button class="sm ghost" id="fill">안 떠오르면 채워줘</button>
-        <span class="muted" id="fill-note"></span>
       </div>
+      <div id="fill-note" hidden></div>
       <div class="items" id="items"></div>
       <div class="row mt-s"><button class="sm ghost" id="add-item">+ 선택지 추가</button></div>
     </div>
@@ -206,10 +212,18 @@ h2{font-size:12.5px;letter-spacing:.1em;color:var(--soft);font-weight:600;
     <div class="reasons" id="reason-box" hidden>
       <div class="muted" style="margin-bottom:10px">왜 버리나요</div>
       <div class="rgrid" id="rgrid"></div>
+      <div class="row mt-s" id="custom-row" hidden>
+        <input type="text" id="custom-reason" placeholder="이유를 직접 적으세요" maxlength="10"
+               autocomplete="off" style="flex:1;min-width:140px">
+        <button class="sm primary" id="custom-ok">확인</button>
+      </div>
       <div class="row mt-s"><button class="sm ghost" id="cancel-drop">취소</button></div>
     </div>
 
-    <div class="row mt-s"><button class="sm ghost" id="quit">그만하고 결과 보기</button></div>
+    <div class="row mt-s">
+      <button class="sm ghost" id="undo" disabled>↩ 되돌리기</button>
+      <button class="sm ghost" id="quit">그만하고 결과 보기</button>
+    </div>
   </section>
 
   <section id="s-result" hidden>
@@ -240,6 +254,11 @@ h2{font-size:12.5px;letter-spacing:.1em;color:var(--soft);font-weight:600;
     <h2>지금까지 버린 이유</h2>
     <div id="log-bars"></div>
     <p class="muted mt-s" id="log-summary"></p>
+    <div class="mt" id="myr-box" hidden>
+      <h2>내가 추가한 이유</h2>
+      <div id="myr"></div>
+      <p class="muted" style="margin-top:6px">기본 6개 말고 직접 적은 것들입니다. ✕로 지울 수 있습니다.</p>
+    </div>
     <div class="mt"><h2>기록</h2><div id="log-list"></div></div>
     <div class="row mt">
       <button class="ghost sm" id="log-home">홈으로</button>
@@ -258,23 +277,74 @@ h2{font-size:12.5px;letter-spacing:.1em;color:var(--soft);font-weight:600;
   "use strict";
   var KEY="churim.v2";
   var REASONS=["비싸","멀어","질려","안 끌려","부담돼","모르겠어"];
+  /* 풀은 넉넉히 두고 매번 무작위로 몇 개만 뽑는다. 라인업이 매번 같으면 두 번째부터는 쓸 이유가 없다 */
+  var DRAW=9;
   var SEED={
-    food:["김치찌개","돈까스","마라탕","비빔밥","칼국수","샐러드","라멘","제육덮밥","편의점"],
-    watch:["액션","코미디","다큐","스릴러","애니메이션","로맨스","공포"],
-    weekend:["집에서 쉬기","산책","전시 보기","카페에서 작업","운동","친구 만나기","당일치기 여행"]
+    dessert:["마카롱","티라미수","아이스크림","붕어빵","와플","도넛","치즈케이크","빙수","쿠키","약과",
+      "에그타르트","크로플","마들렌","스콘","푸딩","호떡","호두과자","찹쌀떡","양갱","슈크림",
+      "브라우니","젤라또","탕후루","크레페","파르페","단팥빵","카스테라","밀푀유","애플파이","마카다미아쿠키",
+      "바스크치즈케이크","뚱카롱","초코칩쿠키","연유빙수","딸기케이크"],
+    drink:["아메리카노","라떼","자몽에이드","밀크티","스무디","핫초코","유자차","탄산수",
+      "카페모카","바닐라라떼","콜드브루","아인슈페너","레몬에이드","청포도에이드","복숭아아이스티",
+      "녹차라떼","딸기라떼","흑당버블티","플랫화이트","캐모마일","페퍼민트","쌍화차","식혜","수정과","밀크쉐이크"],
+    food:["김치찌개","돈까스","마라탕","비빔밥","칼국수","샐러드","라멘","제육덮밥","편의점",
+      "순대국","쌀국수","파스타","피자","햄버거","초밥","김밥","부대찌개","짜장면","짬뽕","탕수육",
+      "치킨","족발","보쌈","삼겹살","곱창","떡볶이","우동","카레","국밥","냉면",
+      "쭈꾸미볶음","닭갈비","샌드위치","토스트","백반","타코","케밥","규동","비빔국수","콩나물국밥"],
+    watch:["액션","코미디","다큐","스릴러","애니메이션","로맨스","공포","SF","느와르","사극",
+      "뮤지컬","전기영화","미스터리","판타지","범죄","전쟁","서부극","재난","스포츠","청춘물",
+      "가족영화","코믹히어로","좀비","법정물","시대극"],
+    weekend:["집에서 쉬기","산책","전시 보기","카페에서 작업","운동","친구 만나기","당일치기 여행",
+      "영화관","방탈출","보드게임카페","노래방","볼링","당구","PC방","공원 피크닉","한강 가기",
+      "서점 가기","쇼핑","찜질방","등산","자전거","클라이밍","야구장","공연 보기","드라이브",
+      "캠핑","낚시","스터디카페","수영","베이킹 클래스","도자기 공방","미술관","수족관","플리마켓","사진 찍으러 가기"],
+    gift:["향수","핸드크림","텀블러","블루투스 이어폰","지갑","머플러","향초","디퓨저","꽃다발","기프티콘",
+      "책","다이어리","키링","파우치","에어팟 케이스","보조배터리","무선충전기","수면 잠옷","마사지건","커피 원두",
+      "수제 쿠키","립밤","수면양말","담요","머그컵","사진 앨범","문화상품권","운동화","에코백","손목시계",
+      "휴대폰 케이스","디지털 액자","블루투스 스피커","입욕제","홍삼"],
+    domestic:["제주","부산","강릉","속초","여수","전주","경주","통영","남해","안동",
+      "춘천","대전","대구","포항","군산","태안","거제","울릉도","가평","양양",
+      "평창","단양","담양","순천","목포","공주","보령","정선","영월","인천 섬",
+      "서울 근교","안면도","영종도","부여","청송"],
+    overseas:["오사카","도쿄","후쿠오카","삿포로","오키나와","타이페이","방콕","다낭","하노이","세부",
+      "발리","싱가포르","홍콩","상하이","괌","사이판","코타키나발루","치앙마이","보라카이","쿠알라룸푸르",
+      "파리","로마","바르셀로나","프라하","런던","스위스","뉴욕","하와이","시드니","두바이",
+      "이스탄불","비엔나","리스본","부다페스트","교토"],
+    transport:["지하철","버스","택시","자가용","KTX","SRT","시외버스","고속버스","자전거","전동킥보드",
+      "따릉이","도보","비행기","여객선","오토바이","카풀","렌터카","공항철도","마을버스","심야버스"],
+    sport:["헬스","러닝","수영","요가","필라테스","클라이밍","복싱","주짓수","테니스","배드민턴",
+      "탁구","축구","농구","야구","배구","골프","스쿼시","크로스핏","사이클","등산",
+      "스케이트보드","서핑","스키","스노보드","볼링","당구","검도","태권도","줄넘기","홈트레이닝",
+      "스피닝","러닝크루","발레","펜싱","양궁"],
+    hobby:["독서","영화 감상","사진","그림","기타","피아노","베이킹","요리","뜨개질","도자기",
+      "캘리그래피","보드게임","게임","캠핑","낚시","자전거","글쓰기","코딩","레고","프라모델",
+      "식물 키우기","향수 만들기","가죽공예","목공","스쿠버다이빙","춤","노래","우쿨렐레","바리스타","와인",
+      "핸드드립","영상 편집","블로그","드로잉","비즈 공예"]
   };
-  var CATS=[[/저녁|점심|아침|밥|메뉴|식사|먹/,"food"],
-            [/영화|드라마|볼|넷플|시청/,"watch"],
-            [/주말|뭐하|놀|휴일|데이트/,"weekend"]];
+  /* 좁은 것부터 본다. '디저트 메뉴'가 '메뉴'에 걸려 밥 목록으로 새면 안 된다 */
+  var CATS=[[/디저트|간식|케이크|빵|과자|아이스크림|달달/,"dessert"],
+            [/음료|커피|카페|마실/,"drink"],
+            [/선물|기념일|생일|답례|집들이/,"gift"],
+            [/해외.{0,4}여행|해외여행|외국.{0,4}여행/,"overseas"],
+            [/국내.{0,4}여행|여행|놀러 갈|휴가지/,"domestic"],
+            [/교통|타고|이동\s?수단|뭐 타|어떻게 가/,"transport"],
+            [/운동|헬스|스포츠|체육|살 빼/,"sport"],
+            [/취미|여가|배울|배워|클래스|원데이/,"hobby"],
+            [/저녁|점심|아침|밥|메뉴|식사|먹/,"food"],
+            [/영화|드라마|볼거|넷플|시청|시리즈/,"watch"],
+            [/주말|뭐하|놀|휴일|데이트|나들이/,"weekend"]];
+  var KNOWN="밥·디저트·음료·선물·국내여행·해외여행·교통수단·운동·취미·영화·주말";
 
-  var S={sets:[],log:[]}, J=null;
+  var S={sets:[],log:[],reasons:[]}, J=null;   /* reasons = 사용자가 직접 추가한 이유 */
+  function allReasons(){return REASONS.concat(S.reasons);}
 
   function $(id){return document.getElementById(id);}
   function el(t,c,x){var e=document.createElement(t); if(c)e.className=c; if(x!=null)e.textContent=x; return e;}
   function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
-  function save(){try{localStorage.setItem(KEY,JSON.stringify({sets:S.sets,log:S.log}));}catch(e){}}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify({sets:S.sets,log:S.log,reasons:S.reasons}));}catch(e){}}
   function load(){try{var r=localStorage.getItem(KEY); if(!r)return; var o=JSON.parse(r);
-    if(o&&Array.isArray(o.sets))S.sets=o.sets; if(o&&Array.isArray(o.log))S.log=o.log;}catch(e){}}
+    if(o&&Array.isArray(o.sets))S.sets=o.sets; if(o&&Array.isArray(o.log))S.log=o.log;
+    if(o&&Array.isArray(o.reasons))S.reasons=o.reasons;}catch(e){}}
   function show(n){["home","edit","judge","result","log"].forEach(function(x){$("s-"+x).hidden=(x!==n);});window.scrollTo(0,0);}
 
   /* 홈 */
@@ -311,18 +381,40 @@ h2{font-size:12.5px;letter-spacing:.1em;color:var(--soft);font-weight:600;
     editId=id||null;
     var st=id?S.sets.filter(function(x){return x.id===id;})[0]:null;
     $("set-title").value=st?st.title:""; $("items").innerHTML="";
-    $("edit-err").textContent=""; $("fill-note").textContent="";
+    $("edit-err").textContent="";
+    $("fill-note").textContent=""; $("fill-note").hidden=true;
     (st?st.items:["","",""]).forEach(function(v){addItem(v,false);});
     $("del-set").hidden=!st; show("edit");
   }
   $("fill").addEventListener("click",function(){
     var t=$("set-title").value.trim(), key=null;
     for(var i=0;i<CATS.length;i++){if(CATS[i][0].test(t)){key=CATS[i][1];break;}}
-    if(!key){$("fill-note").textContent="이건 직접 적어주세요. 밥·영화·주말 정도만 거들 수 있습니다.";return;}
+    var note=$("fill-note"); note.hidden=false;
+
+    /* 모르면 채우지 않는다. 왜 못 채우는지 밝히고 물러선다 */
+    if(!key){
+      note.className="note warn";
+      note.innerHTML="";
+      note.appendChild(el("b","", (t?"「"+t+"」":"이 주제")+"는 제가 못 채웁니다."));
+      note.appendChild(document.createTextNode(
+        "이 장치는 미리 적어둔 목록에서 꺼내 올 뿐, 주제를 읽고 후보를 생각해내지는 못합니다. "+
+        "모르는 걸 비슷한 걸로 때우면 엉뚱한 게 나오기 때문에 아예 채우지 않습니다. 아는 건 이것뿐입니다 — "));
+      note.appendChild(el("span","known",KNOWN+"."));
+      note.appendChild(document.createTextNode(
+        " 나머지는 직접 적어 주세요. 어차피 직접 적은 쪽이 훨씬 정확합니다."));
+      return;
+    }
+
     var have=readItems();
     $("items").querySelectorAll("input.t").forEach(function(i){if(!i.value.trim())i.parentNode.remove();});
-    SEED[key].forEach(function(v){if(have.indexOf(v)<0)addItem(v,false);});
-    $("fill-note").textContent="채웠습니다. 필요 없는 건 지우세요.";
+    /* 아직 안 쓴 것 중에서 무작위로 몇 개만 */
+    var pool=shuffle(SEED[key].filter(function(v){return have.indexOf(v)<0;}));
+    var pick=pool.slice(0,DRAW);
+    pick.forEach(function(v){addItem(v,false);});
+    note.className="note";
+    note.textContent = pick.length
+      ? pick.length+"개 뽑았습니다. 또 누르면 다른 걸로 더 채웁니다. 필요 없는 건 지우세요."
+      : "이 분류에서 더 꺼낼 게 없습니다. 직접 추가해 주세요.";
   });
   $("add-item").addEventListener("click",function(){addItem("");});
   $("cancel-edit").addEventListener("click",renderHome);
@@ -342,35 +434,69 @@ h2{font-size:12.5px;letter-spacing:.1em;color:var(--soft);font-weight:600;
   function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=(Math.random()*(i+1))|0,t=a[i];a[i]=a[j];a[j]=t;}return a;}
   function startJudge(st,sub){
     var pool=sub||st.items;
-    J={set:st,queue:shuffle(pool),total:pool.length,idx:0,kept:[],mid:[],dropped:[]};
+    J={set:st,queue:shuffle(pool),total:pool.length,idx:0,kept:[],mid:[],dropped:[],hist:[]};
     renderReasons(); hideReasons(); nextCard(); show("judge");
   }
   function renderReasons(){
     var g=$("rgrid"); g.innerHTML="";
-    REASONS.forEach(function(r){
+    allReasons().forEach(function(r){
       var b=el("button","rbtn"+(r==="모르겠어"?" dim":""),r); b.type="button";
       b.addEventListener("click",function(){doDrop(r);});
       g.appendChild(b);
     });
+    var add=el("button","rbtn dim","+ 직접"); add.type="button";
+    add.addEventListener("click",function(){
+      $("custom-row").hidden=false; $("custom-reason").value=""; $("custom-reason").focus();
+    });
+    g.appendChild(add);
   }
-  function showReasons(){$("reason-box").hidden=false;$("vrow").hidden=true;}
-  function hideReasons(){$("reason-box").hidden=true;$("vrow").hidden=false;}
+  function addCustom(){
+    var v=$("custom-reason").value.trim();
+    if(!v) return;
+    if(allReasons().indexOf(v)<0){ S.reasons.push(v); save(); renderReasons(); }
+    $("custom-row").hidden=true;
+    doDrop(v);
+  }
+  $("custom-ok").addEventListener("click",addCustom);
+  $("custom-reason").addEventListener("keydown",function(e){ if(e.key==="Enter"){e.preventDefault();addCustom();} });
+
+  function showReasons(){$("reason-box").hidden=false;$("vrow").hidden=true;$("custom-row").hidden=true;}
+  function hideReasons(){$("reason-box").hidden=true;$("vrow").hidden=false;$("custom-row").hidden=true;}
+  function paintCard(){
+    $("jn").textContent=J.idx+" / "+J.total;
+    $("jopt").textContent=J.cur;
+    $("pbar").style.width=Math.round((J.idx-1)/J.total*100)+"%";
+    $("undo").disabled = !J.hist.length;
+  }
   function nextCard(){
     hideReasons();
     if(!J.queue.length){finish();return;}
     J.cur=J.queue.shift(); J.idx++;
-    $("jn").textContent=J.idx+" / "+J.total;
-    $("jopt").textContent=J.cur;
-    $("pbar").style.width=Math.round((J.idx-1)/J.total*100)+"%";
+    paintCard();
   }
   $("b-drop").addEventListener("click",function(){ if(J&&J.cur) showReasons(); });
   $("cancel-drop").addEventListener("click",hideReasons);
   function doDrop(reason){
     if(!J||!J.cur)return;
-    J.dropped.push({text:J.cur,reason:reason}); J.cur=null; nextCard();
+    J.dropped.push({text:J.cur,reason:reason});
+    J.hist.push({text:J.cur,v:"drop"}); J.cur=null; nextCard();
   }
-  $("b-mid").addEventListener("click",function(){ if(!J||!J.cur)return; J.mid.push(J.cur); J.cur=null; nextCard(); });
-  $("b-keep").addEventListener("click",function(){ if(!J||!J.cur)return; J.kept.push(J.cur); J.cur=null; nextCard(); });
+  $("b-mid").addEventListener("click",function(){ if(!J||!J.cur)return;
+    J.mid.push(J.cur); J.hist.push({text:J.cur,v:"mid"}); J.cur=null; nextCard(); });
+  $("b-keep").addEventListener("click",function(){ if(!J||!J.cur)return;
+    J.kept.push(J.cur); J.hist.push({text:J.cur,v:"keep"}); J.cur=null; nextCard(); });
+
+  /* 되돌리기: 마지막 판단을 무르고 그 카드로 돌아간다 */
+  $("undo").addEventListener("click",function(){
+    if(!J||!J.hist.length)return;
+    var last=J.hist.pop();
+    if(J.cur) J.queue.unshift(J.cur);          /* 보던 카드는 큐 앞으로 */
+    if(last.v==="drop") J.dropped.pop();
+    else if(last.v==="mid") J.mid.pop();
+    else J.kept.pop();
+    J.cur=last.text; J.idx--;
+    hideReasons(); paintCard();
+  });
   $("quit").addEventListener("click",function(){finish();});
 
   /* 결과 */
@@ -424,10 +550,15 @@ h2{font-size:12.5px;letter-spacing:.1em;color:var(--soft);font-weight:600;
   }
   function drawBars(box,list){
     box.innerHTML="";
-    var cnt={},max=0;
-    list.forEach(function(x){cnt[x.reason]=(cnt[x.reason]||0)+1;if(cnt[x.reason]>max)max=cnt[x.reason];});
-    REASONS.forEach(function(r){
-      var n=cnt[r]||0; if(!n)return;
+    /* 기본 6개든 직접 넣은 거든, 실제로 쓴 이유만 많은 순으로 */
+    var cnt={},seen=[],max=0;
+    list.forEach(function(x){
+      if(cnt[x.reason]==null){cnt[x.reason]=0;seen.push(x.reason);}
+      cnt[x.reason]++; if(cnt[x.reason]>max)max=cnt[x.reason];
+    });
+    seen.sort(function(a,b){return cnt[b]-cnt[a];});
+    seen.forEach(function(r){
+      var n=cnt[r];
       var row=el("div","bar");
       row.appendChild(el("div","nm2",r));
       var tr=el("div","track"),fl=el("div","fill");
@@ -454,6 +585,20 @@ h2{font-size:12.5px;letter-spacing:.1em;color:var(--soft);font-weight:600;
       all.forEach(function(d){cnt[d.reason]=(cnt[d.reason]||0)+1;if(cnt[d.reason]>tn){tn=cnt[d.reason];top=d.reason;}});
       $("log-summary").textContent="지금까지 "+all.length+"개를 버렸고, 가장 자주 쓴 이유는 '"+top+"'입니다("+tn+"번). 고를 때 실제로 이걸 보고 있다는 뜻입니다.";
     }
+    /* 직접 추가한 이유 관리 */
+    var mb=$("myr-box"), mr=$("myr"); mr.innerHTML="";
+    if(S.reasons.length){
+      mb.hidden=false;
+      S.reasons.forEach(function(r){
+        var c=el("span","chip",r);
+        var x=el("button","x","✕"); x.type="button"; x.style.marginLeft="4px";
+        x.addEventListener("click",function(){
+          S.reasons=S.reasons.filter(function(v){return v!==r;}); save(); renderReasons(); renderLog();
+        });
+        c.appendChild(x); mr.appendChild(c);
+      });
+    } else mb.hidden=true;
+
     var L=$("log-list"); L.innerHTML="";
     if(!S.log.length)L.appendChild(el("div","empty","기록이 없습니다."));
     S.log.slice(0,20).forEach(function(e){
