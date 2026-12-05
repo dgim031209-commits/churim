@@ -1,0 +1,489 @@
+<title>추림</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+
+<style>
+/* 레이아웃: 한 화면에 카드 하나. 홈 → 심사 → 결과가 같은 폭 안에서 교체된다 */
+:root{
+  --bg:#ECEDEF;
+  --card:#FFFFFF;
+  --ink:#1B1E22;
+  --soft:#6A7178;
+  --line:#D5D9DE;
+  --drop:#B3261E;      /* 버림 */
+  --drop-bg:#B3261E14;
+  --keep:#1F6B4F;      /* 남김 */
+  --keep-bg:#1F6B4F14;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#15171A; --card:#1E2126; --ink:#E6E9EC; --soft:#9AA2AA;
+    --line:#2E333A; --drop:#F2655C; --drop-bg:#F2655C1F;
+    --keep:#5FB890; --keep-bg:#5FB8901F; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15171A; --card:#1E2126; --ink:#E6E9EC; --soft:#9AA2AA;
+  --line:#2E333A; --drop:#F2655C; --drop-bg:#F2655C1F;
+  --keep:#5FB890; --keep-bg:#5FB8901F; color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:"IBM Plex Sans KR",system-ui,-apple-system,"Malgun Gothic",sans-serif;
+  line-height:1.6; font-size:15px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:0;
+}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.wrap{max-width:560px;margin:0 auto;padding-block:26px 60px}
+
+/* 머리 */
+header{display:flex;align-items:baseline;gap:12px;margin-bottom:6px}
+h1{font-size:23px;font-weight:600;letter-spacing:.04em;margin:0;cursor:pointer}
+.tag{font-size:12px;color:var(--soft)}
+.lede{font-size:14px;color:var(--soft);margin:0 0 24px}
+
+/* 공통 */
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.spread{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.muted{color:var(--soft);font-size:13px}
+.mt{margin-top:20px}
+.mt-s{margin-top:12px}
+
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);
+  background:var(--card);color:var(--ink);padding:10px 14px;transition:border-color .12s,color .12s}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.primary:hover:not(:disabled){opacity:.88}
+.sm{padding:7px 11px;font-size:13.5px}
+.ghost{background:transparent}
+.danger{color:var(--drop);border-color:var(--drop)}
+
+input[type=text]{width:100%;background:var(--card);border:1px solid var(--line);
+  border-radius:8px;padding:11px 12px;font:inherit;color:var(--ink)}
+input[type=text]:focus-visible{outline:2px solid var(--ink);outline-offset:-1px;border-color:transparent}
+
+/* 홈: 목록들 */
+.setlist{display:flex;flex-direction:column;gap:9px}
+.set{background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.set .nm{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.set .cnt{font-size:12.5px;color:var(--soft);white-space:nowrap}
+.set-actions{display:flex;gap:6px;flex:none}
+
+/* 선택지 편집 */
+.items{display:flex;flex-direction:column;gap:7px;margin-top:12px}
+.item{display:flex;gap:8px;align-items:center}
+.item .t{flex:1;min-width:0;background:transparent;border:0;border-bottom:1px solid var(--line);
+  padding:7px 2px;font:inherit;color:var(--ink)}
+.item .t:focus-visible{outline:none;border-bottom-color:var(--ink)}
+.x{border:0;background:transparent;color:var(--soft);padding:6px 8px;line-height:1}
+.x:hover{color:var(--drop)}
+
+/* 심사 */
+.judge{text-align:center;padding:34px 20px;min-height:150px;
+  display:flex;flex-direction:column;justify-content:center;gap:10px}
+.judge .n{font-size:11.5px;letter-spacing:.1em;color:var(--soft)}
+.judge .opt{font-size:26px;font-weight:600;line-height:1.35;word-break:keep-all}
+.progress{height:3px;background:var(--line);border-radius:2px;overflow:hidden;margin-bottom:14px}
+.progress>div{height:100%;background:var(--ink);transition:width .25s}
+
+.reasons{margin-top:16px}
+.rgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+@media (max-width:440px){.rgrid{grid-template-columns:repeat(2,1fr)}}
+.rbtn{padding:12px 6px;font-size:14px}
+.rbtn:hover:not(:disabled){border-color:var(--drop);color:var(--drop)}
+.rbtn.dim{border-style:dashed}
+
+/* 결과 */
+.verdict{font-size:20px;font-weight:600;line-height:1.5;word-break:keep-all}
+.answer{font-size:30px;font-weight:700;margin:6px 0 2px;word-break:keep-all}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:999px;
+  padding:5px 12px;font-size:13.5px;margin:0 6px 6px 0}
+.chip.keep{border-color:var(--keep);color:var(--keep);background:var(--keep-bg)}
+.dropped{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.drop-row{display:flex;justify-content:space-between;gap:12px;font-size:14px;
+  padding-bottom:8px;border-bottom:1px solid var(--line)}
+.drop-row:last-child{border-bottom:0}
+.drop-row .why{color:var(--drop);white-space:nowrap;font-size:13px}
+
+.bar{display:flex;align-items:center;gap:9px;margin-bottom:7px;font-size:13.5px}
+.bar .nm2{width:76px;flex:none;color:var(--soft)}
+.bar .track{flex:1;height:8px;background:var(--drop-bg);border-radius:2px;min-width:0}
+.bar .fill{height:100%;background:var(--drop);border-radius:2px}
+.bar .n2{width:24px;flex:none;text-align:right;font-size:12.5px;color:var(--soft)}
+
+h2{font-size:13px;letter-spacing:.08em;color:var(--soft);font-weight:600;
+  margin:0 0 10px;padding-bottom:7px;border-bottom:1px solid var(--line)}
+.empty{color:var(--soft);font-size:14px;padding:6px 0}
+.foot{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);
+  font-size:11.5px;color:var(--soft);line-height:1.7}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1 id="home-link">추림</h1>
+    <span class="tag">못 고르겠는 것들을 버리면서 기준을 찾습니다</span>
+  </header>
+
+  <!-- 홈 -->
+  <section id="s-home">
+    <p class="lede">싫은 것만 알려주세요. 나머지는 제가 합니다.</p>
+    <div class="setlist" id="setlist"></div>
+    <div class="row mt">
+      <button class="primary" id="new-set">새 목록</button>
+      <button class="ghost sm" id="go-log">기록 보기</button>
+    </div>
+  </section>
+
+  <!-- 목록 편집 -->
+  <section id="s-edit" hidden>
+    <div class="card">
+      <label class="muted" for="set-title">뭘 못 정하고 있나요</label>
+      <div class="mt-s"><input type="text" id="set-title" placeholder="오늘 저녁" autocomplete="off"></div>
+      <div class="row mt-s">
+        <button class="sm ghost" id="fill">안 떠오르면 채워줘</button>
+        <span class="muted" id="fill-note"></span>
+      </div>
+      <div class="items" id="items"></div>
+      <div class="row mt-s">
+        <button class="sm ghost" id="add-item">+ 선택지 추가</button>
+      </div>
+    </div>
+    <div class="row mt">
+      <button class="primary" id="start">추리기 시작</button>
+      <button class="ghost sm" id="cancel-edit">취소</button>
+      <button class="ghost sm danger" id="del-set" hidden>목록 삭제</button>
+    </div>
+    <p class="muted mt-s" id="edit-err"></p>
+  </section>
+
+  <!-- 심사 -->
+  <section id="s-judge" hidden>
+    <div class="progress"><div id="pbar" style="width:0%"></div></div>
+    <div class="card judge">
+      <div class="n mono" id="jn">1 / 5</div>
+      <div class="opt" id="jopt">—</div>
+    </div>
+    <div class="reasons">
+      <div class="muted" style="margin-bottom:9px">버리는 이유</div>
+      <div class="rgrid" id="rgrid"></div>
+      <div class="row mt-s">
+        <button class="sm" id="keep" style="border-color:var(--keep);color:var(--keep)">남긴다</button>
+        <button class="sm ghost" id="quit">그만</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 결과 -->
+  <section id="s-result" hidden>
+    <div class="card">
+      <div class="verdict" id="verdict"></div>
+      <div id="answer-box"></div>
+    </div>
+
+    <div class="mt" id="kept-box" hidden>
+      <h2>남은 것</h2>
+      <div id="kept"></div>
+    </div>
+
+    <div class="mt" id="why-box" hidden>
+      <h2>버린 이유</h2>
+      <div id="bars"></div>
+      <div class="dropped" id="dropped"></div>
+    </div>
+
+    <div class="row mt">
+      <button class="primary" id="again" hidden>남은 것으로 다시</button>
+      <button class="ghost sm" id="redo">처음부터 다시</button>
+      <button class="ghost sm" id="to-home">홈으로</button>
+    </div>
+  </section>
+
+  <!-- 기록 -->
+  <section id="s-log" hidden>
+    <h2>지금까지 버린 이유</h2>
+    <div id="log-bars"></div>
+    <p class="muted mt-s" id="log-summary"></p>
+    <div class="mt">
+      <h2>기록</h2>
+      <div id="log-list"></div>
+    </div>
+    <div class="row mt">
+      <button class="ghost sm" id="log-home">홈으로</button>
+      <button class="ghost sm danger" id="log-clear">기록 지우기</button>
+    </div>
+  </section>
+
+  <div class="foot">
+    인공지능시대의 예술 26-2 · 건설시스템공학과 22100704 김도경<br>
+    고른 것은 저장하지 않습니다. 버린 것만 남습니다.
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var KEY="churim.v1";
+  var REASONS=["비싸","멀어","질려","안 끌려","부담돼","모르겠어"];
+  var SEED={
+    food:["김치찌개","돈까스","마라탕","비빔밥","칼국수","샐러드","라멘","제육덮밥","편의점"],
+    watch:["액션","코미디","다큐","스릴러","애니메이션","로맨스","공포"],
+    weekend:["집에서 쉬기","산책","전시 보기","카페에서 작업","운동","친구 만나기","당일치기 여행"]
+  };
+  var CATS=[[/저녁|점심|아침|밥|메뉴|식사|먹/,"food"],
+            [/영화|드라마|볼|넷플|시청/,"watch"],
+            [/주말|뭐하|놀|휴일|데이트/,"weekend"]];
+
+  var S={sets:[],log:[],cur:null,editId:null};
+  var J=null; // 심사중 상태
+
+  function $(id){return document.getElementById(id);}
+  function el(t,c,x){var e=document.createElement(t); if(c)e.className=c; if(x!=null)e.textContent=x; return e;}
+  function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify({sets:S.sets,log:S.log}));}catch(e){}}
+  function load(){try{var r=localStorage.getItem(KEY); if(!r)return; var o=JSON.parse(r);
+    if(o&&Array.isArray(o.sets))S.sets=o.sets; if(o&&Array.isArray(o.log))S.log=o.log;}catch(e){}}
+
+  function show(name){
+    ["home","edit","judge","result","log"].forEach(function(n){ $("s-"+n).hidden = (n!==name); });
+    window.scrollTo(0,0);
+  }
+
+  /* ---------- 홈 ---------- */
+  function renderHome(){
+    var box=$("setlist"); box.innerHTML="";
+    if(!S.sets.length){
+      box.appendChild(el("div","empty","아직 목록이 없습니다. 자주 고민하는 걸 하나 만들어 두면 다음부터는 열자마자 바로 추릴 수 있습니다."));
+    }
+    S.sets.forEach(function(st){
+      var row=el("div","set");
+      var left=el("div"); left.style.minWidth="0";
+      left.appendChild(el("div","nm",st.title));
+      left.appendChild(el("div","cnt",st.items.length+"개"));
+      var acts=el("div","set-actions");
+      var go=el("button","sm primary","추리기");
+      go.addEventListener("click",function(){ startJudge(st); });
+      var ed=el("button","sm ghost","편집");
+      ed.addEventListener("click",function(){ openEdit(st.id); });
+      acts.appendChild(go); acts.appendChild(ed);
+      row.appendChild(left); row.appendChild(acts);
+      box.appendChild(row);
+    });
+    show("home");
+  }
+
+  /* ---------- 목록 편집 ---------- */
+  function itemRow(v){
+    var r=el("div","item");
+    var i=document.createElement("input");
+    i.type="text"; i.className="t"; i.value=v||""; i.placeholder="선택지";
+    var x=el("button","x","✕"); x.type="button"; x.title="삭제";
+    x.addEventListener("click",function(){ r.remove(); });
+    i.addEventListener("keydown",function(e){
+      if(e.key==="Enter"){ e.preventDefault(); addItem(""); }
+    });
+    r.appendChild(i); r.appendChild(x);
+    return r;
+  }
+  function addItem(v,focus){
+    var r=itemRow(v); $("items").appendChild(r);
+    if(focus!==false) r.querySelector("input").focus();
+  }
+  function readItems(){
+    var out=[];
+    $("items").querySelectorAll("input.t").forEach(function(i){
+      var v=i.value.trim(); if(v) out.push(v);
+    });
+    return out;
+  }
+  function openEdit(id){
+    S.editId=id||null;
+    var st=id?S.sets.filter(function(x){return x.id===id;})[0]:null;
+    $("set-title").value = st?st.title:"";
+    $("items").innerHTML=""; $("edit-err").textContent=""; $("fill-note").textContent="";
+    (st?st.items:["","",""]).forEach(function(v){ addItem(v,false); });
+    $("del-set").hidden = !st;
+    show("edit");
+  }
+
+  $("fill").addEventListener("click",function(){
+    var t=$("set-title").value.trim();
+    var key=null;
+    for(var i=0;i<CATS.length;i++){ if(CATS[i][0].test(t)){ key=CATS[i][1]; break; } }
+    if(!key){ $("fill-note").textContent="이건 직접 적어주세요. 밥·영화·주말 정도만 거들 수 있습니다."; return; }
+    var have=readItems();
+    /* 빈 칸은 치우고 채운다 */
+    $("items").querySelectorAll("input.t").forEach(function(i){
+      if(!i.value.trim()) i.parentNode.remove();
+    });
+    SEED[key].forEach(function(v){ if(have.indexOf(v)<0) addItem(v,false); });
+    $("fill-note").textContent="채웠습니다. 필요 없는 건 지우세요.";
+  });
+  $("add-item").addEventListener("click",function(){ addItem(""); });
+  $("cancel-edit").addEventListener("click",renderHome);
+  $("del-set").addEventListener("click",function(){
+    S.sets=S.sets.filter(function(x){return x.id!==S.editId;}); save(); renderHome();
+  });
+  $("new-set").addEventListener("click",function(){ openEdit(null); });
+
+  $("start").addEventListener("click",function(){
+    var t=$("set-title").value.trim(), items=readItems();
+    if(!t){ $("edit-err").textContent="뭘 정하려는 건지 한 줄 적어주세요."; return; }
+    if(items.length<2){ $("edit-err").textContent="선택지가 두 개는 있어야 추릴 수 있습니다."; return; }
+    var st;
+    if(S.editId){
+      st=S.sets.filter(function(x){return x.id===S.editId;})[0];
+      st.title=t; st.items=items;
+    } else {
+      st={id:uid(),title:t,items:items}; S.sets.unshift(st);
+    }
+    save(); startJudge(st);
+  });
+
+  /* ---------- 심사 ---------- */
+  function shuffle(a){ a=a.slice(); for(var i=a.length-1;i>0;i--){ var j=(Math.random()*(i+1))|0; var t=a[i];a[i]=a[j];a[j]=t; } return a; }
+
+  function startJudge(st, subset){
+    var pool = subset || st.items;
+    J={set:st, queue:shuffle(pool), total:pool.length, idx:0, kept:[], dropped:[]};
+    renderReasons();
+    nextCard();
+    show("judge");
+  }
+  function renderReasons(){
+    var g=$("rgrid"); g.innerHTML="";
+    REASONS.forEach(function(r){
+      var b=el("button","rbtn"+(r==="모르겠어"?" dim":""),r);
+      b.type="button";
+      b.addEventListener("click",function(){ drop(r); });
+      g.appendChild(b);
+    });
+  }
+  function nextCard(){
+    if(!J.queue.length){ finish(); return; }
+    J.cur=J.queue.shift(); J.idx++;
+    $("jn").textContent=J.idx+" / "+J.total;
+    $("jopt").textContent=J.cur;
+    $("pbar").style.width=Math.round((J.idx-1)/J.total*100)+"%";
+  }
+  function drop(reason){
+    if(!J||!J.cur) return;
+    J.dropped.push({text:J.cur,reason:reason});
+    J.cur=null; nextCard();
+  }
+  $("keep").addEventListener("click",function(){
+    if(!J||!J.cur) return;
+    J.kept.push(J.cur); J.cur=null; nextCard();
+  });
+  $("quit").addEventListener("click",function(){ finish(); });
+
+  /* ---------- 결과 ---------- */
+  function finish(){
+    $("pbar").style.width="100%";
+    if(J.dropped.length){
+      S.log.unshift({t:J.set.title,date:new Date().toISOString().slice(0,10),
+                     dropped:J.dropped.slice(),keptN:J.kept.length});
+      S.log=S.log.slice(0,100); save();
+    }
+
+    var v=$("verdict"), ab=$("answer-box"); ab.innerHTML="";
+    if(J.kept.length===1){
+      v.textContent="하나 남았습니다.";
+      ab.appendChild(el("div","answer",J.kept[0]));
+      ab.appendChild(el("div","muted","나머지는 전부 버렸습니다. 이게 답입니다."));
+      $("again").hidden=true;
+    } else if(J.kept.length===0){
+      v.textContent="전부 버렸습니다.";
+      ab.appendChild(el("div","muted","답이 목록에 없었다는 뜻입니다. 대신 무엇을 피했는지는 아래에 남았습니다. 그게 지금 찾고 있는 조건입니다."));
+      $("again").hidden=true;
+    } else {
+      v.textContent=J.kept.length+"개가 남았습니다.";
+      ab.appendChild(el("div","muted","남은 것들끼리 다시 추리면 하나로 좁혀집니다."));
+      $("again").hidden=false;
+    }
+
+    var kb=$("kept-box"), k=$("kept"); k.innerHTML="";
+    if(J.kept.length){
+      kb.hidden=false;
+      J.kept.forEach(function(x){ k.appendChild(el("span","chip keep",x)); });
+    } else kb.hidden=true;
+
+    var wb=$("why-box");
+    if(J.dropped.length){
+      wb.hidden=false;
+      drawBars($("bars"), J.dropped);
+      var d=$("dropped"); d.innerHTML="";
+      J.dropped.forEach(function(x){
+        var r=el("div","drop-row");
+        r.appendChild(el("span",null,x.text));
+        r.appendChild(el("span","why",x.reason));
+        d.appendChild(r);
+      });
+    } else wb.hidden=true;
+
+    show("result");
+  }
+  function drawBars(box, list){
+    box.innerHTML="";
+    var cnt={},max=0;
+    list.forEach(function(x){ cnt[x.reason]=(cnt[x.reason]||0)+1; if(cnt[x.reason]>max)max=cnt[x.reason]; });
+    REASONS.forEach(function(r){
+      var n=cnt[r]||0; if(!n) return;
+      var row=el("div","bar");
+      row.appendChild(el("div","nm2",r));
+      var tr=el("div","track"), fl=el("div","fill");
+      fl.style.width=Math.round(n/max*100)+"%"; tr.appendChild(fl);
+      row.appendChild(tr);
+      row.appendChild(el("div","n2 mono",String(n)));
+      box.appendChild(row);
+    });
+  }
+  $("again").addEventListener("click",function(){ startJudge(J.set, J.kept.slice()); });
+  $("redo").addEventListener("click",function(){ startJudge(J.set); });
+  $("to-home").addEventListener("click",renderHome);
+
+  /* ---------- 기록 ---------- */
+  function renderLog(){
+    var all=[];
+    S.log.forEach(function(e){ e.dropped.forEach(function(d){ all.push(d); }); });
+    drawBars($("log-bars"), all);
+    if(!all.length){
+      $("log-bars").innerHTML="";
+      $("log-bars").appendChild(el("div","empty","아직 버린 게 없습니다."));
+      $("log-summary").textContent="";
+    } else {
+      var cnt={},top=null,tn=0;
+      all.forEach(function(d){ cnt[d.reason]=(cnt[d.reason]||0)+1;
+        if(cnt[d.reason]>tn){tn=cnt[d.reason];top=d.reason;} });
+      $("log-summary").textContent="지금까지 "+all.length+"개를 버렸고, 가장 자주 쓴 이유는 '"+top+"'입니다("+tn+"번). 고를 때 실제로 이걸 보고 있다는 뜻입니다.";
+    }
+    var L=$("log-list"); L.innerHTML="";
+    if(!S.log.length) L.appendChild(el("div","empty","기록이 없습니다."));
+    S.log.slice(0,20).forEach(function(e){
+      var r=el("div","drop-row");
+      r.appendChild(el("span",null,e.t));
+      r.appendChild(el("span","why mono",e.date+" · "+e.dropped.length+"개 버림"));
+      L.appendChild(r);
+    });
+    show("log");
+  }
+  $("go-log").addEventListener("click",renderLog);
+  $("log-home").addEventListener("click",renderHome);
+  $("log-clear").addEventListener("click",function(){ S.log=[]; save(); renderLog(); });
+  $("home-link").addEventListener("click",renderHome);
+
+  /* ---------- 시작 ---------- */
+  load();
+  renderHome();
+})();
+</script>
